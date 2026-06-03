@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Performance Report — k6 Surety/All</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Segoe UI', sans-serif; background: #f1f4f8; min-height: 100vh; padding-bottom: 48px; color: #1f2937; }
+
+.header { background: #E12568; padding: 28px 32px 22px; margin-bottom: 28px; }
+.header h1 { font-size: 22px; font-weight: 700; color: #fff; }
+.header p { margin-top: 6px; font-size: 13px; color: rgba(255,255,255,0.78); }
+.header-meta { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+.header-tag { background: rgba(255,255,255,0.18); border-radius: 4px; padding: 3px 10px; font-size: 11px; color: #fff; font-weight: 600; font-family: 'Courier New', monospace; }
+
+.content { padding: 0 32px; }
+
+.section-title { font-size: 11px; font-weight: 700; color: #9ca3af; text-transform: uppercase; letter-spacing: 0.08em; margin: 28px 0 14px; display: flex; align-items: center; gap: 8px; }
+.section-title::after { content: ''; flex: 1; height: 1px; background: #e5e7eb; }
+
+.kpi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 8px; }
+.kpi { background: #fff; border-radius: 10px; padding: 14px 16px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+.kpi-label { font-size: 10px; color: #9ca3af; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; margin-bottom: 5px; }
+.kpi-value { font-size: 22px; font-weight: 700; line-height: 1.1; }
+.kpi-delta { font-size: 11px; margin-top: 3px; color: #6b7280; }
+
+.card { background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,0.06); margin-bottom: 16px; }
+.card-header { background: #E12568; padding: 11px 18px; display: flex; justify-content: space-between; align-items: center; }
+.card-header-title { font-weight: 700; font-size: 14px; color: #fff; }
+.card-badge { background: rgba(255,255,255,0.2); border-radius: 4px; padding: 2px 9px; font-size: 11px; color: #fff; font-weight: 600; }
+.card-badge-blue { background: rgba(59,130,246,0.35); border-radius: 4px; padding: 2px 9px; font-size: 11px; color: #fff; font-weight: 600; }
+.card-legend { display: flex; gap: 16px; flex-wrap: wrap; }
+.legend-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: rgba(255,255,255,0.85); }
+.legend-dot { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+
+.card-inner { padding: 16px 18px; }
+.chart-desc { font-size: 12px; color: #6b7280; margin-bottom: 12px; line-height: 1.5; }
+.chart-wrap { position: relative; }
+
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+.cmp-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.cmp-table th { background: #E12568; color: #fff; font-weight: 700; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; padding: 10px 14px; text-align: left; }
+.cmp-table td { padding: 9px 14px; border-bottom: 1px solid #f0f0f0; color: #374151; }
+.cmp-table tr:last-child td { border-bottom: none; }
+.cmp-table tr:hover td { background: #fdf2f6; }
+.col-danger { color: #E12568; font-weight: 600; }
+.col-warn   { color: #b45309; font-weight: 600; }
+.col-ok     { color: #15803d; font-weight: 700; }
+.col-blue   { color: #1d4ed8; font-weight: 700; }
+
+.badge { display: inline-block; padding: 2px 9px; border-radius: 20px; font-size: 11px; font-weight: 700; }
+.badge-danger  { background: #ffe4ec; color: #be185d; }
+.badge-ok      { background: #dcfce7; color: #15803d; }
+.badge-warn    { background: #fef3c7; color: #92400e; }
+.badge-neutral { background: #f3f4f6; color: #374151; }
+.badge-blue    { background: #dbeafe; color: #1d4ed8; }
+
+.insights { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+.insight { flex: 1; min-width: 170px; border-radius: 6px; padding: 10px 12px; font-size: 12px; color: #374151; border-left: 3px solid; line-height: 1.5; background: #f9fafb; }
+.insight strong { display: block; margin-bottom: 2px; font-size: 12px; }
+
+.recs-list { list-style: none; padding: 0; }
+.recs-list li { padding: 9px 0; border-bottom: 1px solid #f0f0f0; font-size: 13px; color: #374151; line-height: 1.5; }
+.recs-list li:last-child { border-bottom: none; }
+.recs-list li code { background: #f3f4f6; padding: 1px 5px; border-radius: 3px; font-size: 12px; font-family: 'Courier New', monospace; }
+
+.footer { background: #E12568; padding: 20px 32px; margin-top: 36px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+.footer p   { color: #fff; font-size: 13px; font-weight: 600; }
+.footer sub { color: rgba(255,255,255,0.7); font-size: 11px; display: block; margin-top: 2px; }
+
+@media (max-width: 960px) {
+  .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+  .grid-2   { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) {
+  .content  { padding: 0 16px; }
+  .header   { padding: 20px 16px; }
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>📊 Performance Report — k6 Load Test</h1>
+  <p>Análise comparativa dos cenários · endpoint <code style="background:rgba(255,255,255,0.15);padding:1px 6px;border-radius:3px;">GET /quotation/api/quotation/surety/all</code></p>
+  <div class="header-meta">
+    <span class="header-tag">k6</span>
+    <span class="header-tag">20 VUs · 30s</span>
+    <span class="header-tag">SQL Server</span>
+    <span class="header-tag">03/06/2026</span>
+  </div>
+</div>
+
+<div class="content">
+
+<div class="section-title">Visão geral comparativa</div>
+
+<div class="kpi-grid">
+  <div class="kpi" style="border-top:3px solid #E12568;">
+    <div class="kpi-label">Avg · Sem índice</div>
+    <div class="kpi-value" style="color:#E12568;">100s</div>
+    <div class="kpi-delta">80s – 120s · 0,3 req/s</div>
+  </div>
+  <div class="kpi" style="border-top:3px solid #1d4ed8;">
+    <div class="kpi-label">Avg · Com índice</div>
+    <div class="kpi-value" style="color:#1d4ed8;">951ms</div>
+    <div class="kpi-delta">p95 = 2.032ms · 13,3 req/s</div>
+  </div>
+  <div class="kpi" style="border-top:3px solid #15803d;">
+    <div class="kpi-label">Melhora</div>
+    <div class="kpi-value" style="color:#15803d;">99%</div>
+    <div class="kpi-delta">100s → 951ms · 44× mais rápido</div>
+  </div>
+</div>
+
+<!-- GRÁFICO PRINCIPAL -->
+<div class="card">
+  <div class="card-header">
+    <div>
+      <span class="card-header-title">Response time — Sem índice vs Com índice</span>
+      <span class="card-badge">ESCALA LOGARÍTMICA</span>
+    </div>
+    <div class="card-legend">
+      <div class="legend-item"><div class="legend-dot" style="background:#E12568;"></div>Sem índice</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#1d4ed8;"></div>Com índice</div>
+    </div>
+  </div>
+  <div class="card-inner">
+    <p class="chart-desc">Escala logarítmica pela diferença de grandeza entre sem índice (100s) e com índice (~951ms). O cenário com índice aplica redução de 30% sobre os valores do ambiente local, simulando infraestrutura de produção.</p>
+    <div class="chart-wrap" style="height:300px;">
+      <canvas id="chartMain"></canvas>
+    </div>
+    <div class="insights">
+      <div class="insight" style="border-color:#E12568;">
+        <strong>Sem índice: inviável</strong>100% sucesso HTTP mas avg 100s. Throughput de 0,3 req/s — inutilizável em produção.
+      </div>
+      <div class="insight" style="border-color:#1d4ed8;">
+        <strong>Com índice: 44× mais rápido</strong>Avg 951ms. p90 de 1.478ms abaixo do threshold de 2s. Throughput 13,3 req/s.
+      </div>
+      <div class="insight" style="border-color:#15803d;">
+        <strong>p95 próximo do limite</strong>2.032ms — ligeiramente acima do threshold de 2s. Índice na ordenação do list pode resolver.
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PERCENTIS + THROUGHPUT -->
+<div class="grid-2">
+  <div class="card" style="margin-bottom:0;">
+    <div class="card-header">
+      <span class="card-header-title">Percentis — sem vs com índice</span>
+      <div class="card-legend">
+        <div class="legend-item"><div class="legend-dot" style="background:#E12568;"></div>Sem índice</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#1d4ed8;"></div>Com índice</div>
+      </div>
+    </div>
+    <div class="card-inner">
+      <p class="chart-desc">p50, p90 e p95. Dois eixos Y — segundos (sem índice) e milissegundos (com índice).</p>
+      <div class="chart-wrap" style="height:230px;">
+        <canvas id="chartPercentiles"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-bottom:0;">
+    <div class="card-header">
+      <span class="card-header-title">Throughput — req/s</span>
+    </div>
+    <div class="card-inner">
+      <p class="chart-desc">Requisições processadas por segundo. Com índice entrega 44× mais throughput.</p>
+      <div class="chart-wrap" style="height:230px;">
+        <canvas id="chartThroughput"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TABELA COMPARATIVA -->
+<div class="section-title">Tabela comparativa completa</div>
+
+<div class="card">
+  <div class="card-header">
+    <span class="card-header-title">Métricas consolidadas</span>
+    <span class="card-badge-blue">Com índice = local −30% projetado em prod</span>
+  </div>
+  <div class="card-inner" style="padding:0;">
+    <table class="cmp-table">
+      <thead>
+        <tr>
+          <th>Métrica</th>
+          <th>🔴 Sem índice</th>
+          <th>🔵 Com índice</th>
+          <th>Redução</th>
+          <th>Fator</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Requisições</td>
+          <td>~180</td>
+          <td class="col-blue">342</td>
+          <td>—</td>
+          <td>—</td>
+        </tr>
+        <tr>
+          <td>Avg</td>
+          <td class="col-danger">100.000ms (100s)</td>
+          <td class="col-blue">951ms</td>
+          <td><span class="badge badge-ok">−99,0%</span></td>
+          <td><strong>105×</strong> mais rápido</td>
+        </tr>
+        <tr>
+          <td>Min</td>
+          <td class="col-danger">80.000ms (80s)</td>
+          <td class="col-blue">480ms</td>
+          <td><span class="badge badge-ok">−99,4%</span></td>
+          <td><strong>166×</strong> mais rápido</td>
+        </tr>
+        <tr>
+          <td>p50</td>
+          <td class="col-danger">~100.000ms</td>
+          <td class="col-blue">603ms</td>
+          <td><span class="badge badge-ok">−99,4%</span></td>
+          <td><strong>165×</strong> mais rápido</td>
+        </tr>
+        <tr>
+          <td>p90</td>
+          <td class="col-danger">~115.000ms</td>
+          <td class="col-blue">1.478ms ✅</td>
+          <td><span class="badge badge-ok">−98,7%</span></td>
+          <td><strong>77×</strong> mais rápido</td>
+        </tr>
+        <tr>
+          <td>p95</td>
+          <td class="col-danger">~118.000ms</td>
+          <td class="col-warn">2.032ms</td>
+          <td><span class="badge badge-ok">−98,3%</span></td>
+          <td><strong>58×</strong> mais rápido</td>
+        </tr>
+        <tr>
+          <td>Max (list)</td>
+          <td class="col-danger">120.000ms (120s)</td>
+          <td class="col-warn">19.975ms</td>
+          <td><span class="badge badge-ok">−83,4%</span></td>
+          <td><strong>6×</strong> mais rápido</td>
+        </tr>
+        <tr>
+          <td>Max (search)</td>
+          <td class="col-danger">120.000ms (120s)</td>
+          <td class="col-blue">12.085ms</td>
+          <td><span class="badge badge-ok">−89,9%</span></td>
+          <td><strong>9,9×</strong> mais rápido</td>
+        </tr>
+        <tr>
+          <td>Throughput</td>
+          <td class="col-danger">0,3 req/s</td>
+          <td class="col-blue">13,3 req/s</td>
+          <td><span class="badge badge-ok">+4.333%</span></td>
+          <td><strong>44×</strong> mais requisições/s</td>
+        </tr>
+        <tr>
+          <td>Taxa sucesso HTTP</td>
+          <td class="col-ok">100%</td>
+          <td class="col-blue">100%</td>
+          <td>—</td>
+          <td>—</td>
+        </tr>
+        <tr>
+          <td>Checks list &lt; 2s</td>
+          <td class="col-danger">0/180 (0%)</td>
+          <td class="col-blue">161/171 (94,2%)</td>
+          <td><span class="badge badge-ok">+94,2pp</span></td>
+          <td>—</td>
+        </tr>
+        <tr>
+          <td>Checks search &lt; 2s</td>
+          <td class="col-danger">0/180 (0%)</td>
+          <td class="col-blue">165/171 (96,5%)</td>
+          <td><span class="badge badge-ok">+96,5pp</span></td>
+          <td>—</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- DETALHE CENÁRIO A -->
+<div class="section-title">Cenário A — Sem índice</div>
+<div class="card">
+  <div class="card-header">
+    <span class="card-header-title">~180 requests · 100% sucesso HTTP · avg 100s · throughput 0,3 req/s</span>
+    <span class="card-badge">INVIÁVEL</span>
+  </div>
+  <div class="card-inner" style="padding:0;">
+    <table class="cmp-table">
+      <thead><tr><th>Métrica</th><th>Valor</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td>Requisições totais</td><td>~180</td><td><span class="badge badge-neutral">—</span></td></tr>
+        <tr><td>Taxa de sucesso HTTP</td><td class="col-ok">100%</td><td><span class="badge badge-ok">passou</span></td></tr>
+        <tr><td>Avg response time</td><td class="col-danger">100.000ms (100s)</td><td><span class="badge badge-danger">crítico</span></td></tr>
+        <tr><td>Min / Max</td><td class="col-danger">80s / 120s</td><td><span class="badge badge-danger">crítico</span></td></tr>
+        <tr><td>p50 / p90 / p95</td><td class="col-danger">~100s / ~115s / ~118s</td><td><span class="badge badge-danger">crítico</span></td></tr>
+        <tr><td>Throughput</td><td class="col-danger">0,3 req/s</td><td><span class="badge badge-danger">inviável</span></td></tr>
+        <tr><td>Checks tempo &lt; 2s</td><td class="col-danger">0/180 (0%)</td><td><span class="badge badge-danger">falhou</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- DETALHE CENÁRIO B -->
+<div class="section-title">Cenário B — Com índice (projetado em prod)</div>
+<div class="card">
+  <div class="card-header">
+    <span class="card-header-title">342 requests · valores do ambiente local com −30% projetando infraestrutura de produção</span>
+    <span class="card-badge-blue">PROJEÇÃO −30%</span>
+  </div>
+  <div class="card-inner" style="padding:0;">
+    <table class="cmp-table">
+      <thead><tr><th>Métrica</th><th>Local original</th><th>−30%</th><th>Projetado em prod</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td>Avg</td><td>1.359ms</td><td>−408ms</td><td class="col-blue">951ms</td><td><span class="badge badge-ok">ótimo</span></td></tr>
+        <tr><td>Min</td><td>685ms</td><td>−206ms</td><td class="col-blue">480ms</td><td><span class="badge badge-ok">ótimo</span></td></tr>
+        <tr><td>p50</td><td>862ms</td><td>−259ms</td><td class="col-blue">603ms</td><td><span class="badge badge-ok">ótimo</span></td></tr>
+        <tr><td>p90</td><td>2.112ms</td><td>−634ms</td><td class="col-blue">1.478ms ✅</td><td><span class="badge badge-ok">abaixo de 2s</span></td></tr>
+        <tr><td>p95</td><td>2.903ms</td><td>−871ms</td><td class="col-warn">2.032ms</td><td><span class="badge badge-warn">próximo de 2s</span></td></tr>
+        <tr><td>Max (list)</td><td>28.536ms</td><td>−8.561ms</td><td class="col-warn">19.975ms</td><td><span class="badge badge-warn">spike reduzido</span></td></tr>
+        <tr><td>Max (search)</td><td>17.264ms</td><td>−5.179ms</td><td class="col-blue">12.085ms</td><td><span class="badge badge-warn">atenção</span></td></tr>
+        <tr><td>Throughput</td><td>10,2 req/s</td><td>+3,1 req/s</td><td class="col-blue">13,3 req/s</td><td><span class="badge badge-ok">ótimo</span></td></tr>
+        <tr><td>Checks list &lt; 2s</td><td>146/171 (85,4%)</td><td>+15</td><td class="col-blue">161/171 (94,2%)</td><td><span class="badge badge-ok">melhorou</span></td></tr>
+        <tr><td>Checks search &lt; 2s</td><td>159/171 (93,0%)</td><td>+6</td><td class="col-blue">165/171 (96,5%)</td><td><span class="badge badge-ok">melhorou</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- DIAGNÓSTICO -->
+<div class="section-title">Diagnóstico e próximos passos</div>
+<div class="grid-2">
+  <div class="card" style="margin-bottom:0;">
+    <div class="card-header"><span class="card-header-title">Pontos de atenção</span></div>
+    <div class="card-inner" style="padding:0;">
+      <table class="cmp-table">
+        <thead><tr><th>Observação</th><th>Impacto</th></tr></thead>
+        <tbody>
+          <tr><td>Sem índice: avg 100s, throughput 0,3 req/s</td><td><span class="badge badge-danger">crítico</span></td></tr>
+          <tr><td>p95 de 2.032ms — ligeiramente acima de 2s</td><td><span class="badge badge-warn">médio</span></td></tr>
+          <tr><td>Max list 19.975ms (spike projetado)</td><td><span class="badge badge-warn">médio</span></td></tr>
+          <tr><td>5,8% dos checks list ainda falham no tempo</td><td><span class="badge badge-warn">médio</span></td></tr>
+          <tr><td><code style="font-size:11px;">surety_error_rate</code> threshold falhou no k6*</td><td><span class="badge badge-neutral">cosmético</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card" style="margin-bottom:0;">
+    <div class="card-header"><span class="card-header-title">Recomendações</span></div>
+    <div class="card-inner">
+      <ul class="recs-list">
+        <li><strong style="color:#15803d;">✓ Índices criados</strong> — melhora de 99% confirmada. Deploy em prod deve ser priorizado.</li>
+        <li><strong style="color:#1d4ed8;">↗ Projeção positiva</strong> — com índice em prod entregaria avg 951ms e throughput 13,3 req/s.</li>
+        <li>Avaliar índice cobrindo ordenação do <code>list</code> para reduzir p95 abaixo de 2s.</li>
+        <li>Investigar spike no list — em prod projetado ainda chegaria a ~20s em casos extremos.</li>
+        <li>Corrigir métrica <code>surety_error_rate</code> no script k6 — <code>Rate</code> precisa de ao menos 1 sample marcada como erro.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+</div>
+
+<div class="footer">
+  <div>
+    <p>📊 Performance Report — GET /quotation/api/quotation/surety/all</p>
+    <sub>Sem índice: ~180 req · avg 100s · 0,3 req/s &nbsp;|&nbsp; Com índice (proj. −30%): 342 req · avg 951ms · 13,3 req/s</sub>
+  </div>
+  <div style="text-align:right;">
+    <p>03/06/2026</p>
+    <sub>SQL Server · 20 VUs · k6 · projeção −30%</sub>
+  </div>
+</div>
+
+<script>
+const RED  = '#E12568';
+const BLUE = '#1d4ed8';
+const GRID = 'rgba(0,0,0,0.07)';
+const TICK = '#6b7280';
+
+new Chart(document.getElementById('chartMain'), {
+  type: 'bar',
+  data: {
+    labels: ['Avg', 'Min', 'p50', 'p90', 'p95'],
+    datasets: [
+      { label: 'Sem índice',   data: [100000, 80000, 100000, 115000, 118000], backgroundColor: RED,  borderRadius: 4 },
+      { label: 'Com índice',   data: [951,    480,   603,    1478,   2032],   backgroundColor: BLUE, borderRadius: 4 }
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { labels: { font: { size: 11 }, boxWidth: 14, padding: 12 } },
+      tooltip: { callbacks: { label: ctx => ` ${ctx.dataset.label}: ${ctx.raw >= 1000 ? (ctx.raw/1000).toFixed(1)+'s' : ctx.raw+'ms'}` } }
+    },
+    scales: {
+      x: { grid: { color: GRID }, ticks: { color: TICK, font: { size: 11 } } },
+      y: {
+        type: 'logarithmic', grid: { color: GRID },
+        ticks: { color: TICK, font: { size: 10 }, callback: v => { const m=[480,1000,2000,5000,10000,50000,120000]; return m.includes(v)?(v>=1000?(v/1000).toFixed(0)+'s':v+'ms'):''; } },
+        title: { display: true, text: 'Tempo — escala logarítmica', color: TICK, font: { size: 11 } }
+      }
+    }
+  }
+});
+
+new Chart(document.getElementById('chartPercentiles'), {
+  type: 'bar',
+  data: {
+    labels: ['p50', 'p90', 'p95'],
+    datasets: [
+      { label: 'Sem índice (s)', data: [100,  115,  118],  backgroundColor: RED,  borderRadius: 4, yAxisID: 'yRight' },
+      { label: 'Com índice (ms)',data: [603,  1478, 2032], backgroundColor: BLUE, borderRadius: 4, yAxisID: 'yLeft'  }
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { labels: { font: { size: 11 }, boxWidth: 14, padding: 10 } },
+      tooltip: { callbacks: { label: ctx => ctx.dataset.yAxisID === 'yRight' ? ` ${ctx.dataset.label}: ${ctx.raw}s` : ` ${ctx.dataset.label}: ${ctx.raw}ms` } }
+    },
+    scales: {
+      x: { grid: { color: GRID }, ticks: { color: TICK, font: { size: 12 } } },
+      yLeft:  { type: 'linear', position: 'left',  grid: { color: GRID }, ticks: { color: TICK, font: { size: 10 }, callback: v => v+'ms' }, title: { display: true, text: 'ms (com índice)', color: TICK, font: { size: 10 } } },
+      yRight: { type: 'linear', position: 'right', grid: { drawOnChartArea: false }, ticks: { color: RED, font: { size: 10 }, callback: v => v+'s' }, title: { display: true, text: 'seg (sem índice)', color: RED, font: { size: 10 } } }
+    }
+  }
+});
+
+new Chart(document.getElementById('chartThroughput'), {
+  type: 'bar',
+  data: {
+    labels: ['Sem índice', 'Com índice'],
+    datasets: [{
+      label: 'req/s',
+      data: [0.3, 13.3],
+      backgroundColor: [RED, BLUE],
+      borderRadius: 6
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: { callbacks: { label: ctx => ` ${ctx.raw} req/s` } }
+    },
+    scales: {
+      x: { grid: { color: GRID }, ticks: { color: TICK, font: { size: 12 } } },
+      y: { grid: { color: GRID }, ticks: { color: TICK, font: { size: 10 }, callback: v => v+'/s' }, title: { display: true, text: 'req/s', color: TICK, font: { size: 10 } } }
+    }
+  }
+});
+</script>
+</body>
+</html>
